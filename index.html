@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>EA3 - LSTM Language Model zur Wortvorhersage</title>
+
+  <link rel="stylesheet" href="css/style.css" />
+
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+  <script src="js/data.js" defer></script>
+  <script src="js/model.js" defer></script>
+  <script src="js/prediction.js" defer></script>
+  <script src="js/main.js" defer></script>
+</head>
+
+<body>
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Einsendeaufgabe 3</p>
+      <h1>Language Model zur Wortvorhersage mit LSTM</h1>
+      <p>
+        Diese Web-Anwendung nutzt ein mit TensorFlow.js trainiertes LSTM Language Model,
+        um auf Basis eines eingegebenen Textes wahrscheinliche nächste Wörter vorherzusagen.
+      </p>
+    </div>
+  </header>
+
+  <main>
+    <section class="card hero-card">
+      <div class="section-header">
+        <div>
+          <h2>Wortvorhersage</h2>
+          <p>
+            Geben Sie mindestens fünf Wörter aus dem Trainingskorpus ein. Das Modell berechnet
+            anschließend die wahrscheinlichsten nächsten Wörter.
+          </p>
+        </div>
+        <div id="modelStatusBadge" class="status-badge status-loading">
+          Initialisierung läuft
+        </div>
+      </div>
+
+      <label for="promptInput">Eingabetext</label>
+      <textarea
+        id="promptInput"
+        rows="4"
+        placeholder="Beispiel: maschinelles lernen ist ein teilbereich"
+      ></textarea>
+
+      <div class="button-row">
+        <button id="predictButton" disabled>Vorhersage</button>
+        <button id="nextButton" disabled>Weiter</button>
+        <button id="autoButton" disabled>Auto</button>
+        <button id="stopButton" disabled>Stopp</button>
+        <button id="resetButton">Reset</button>
+      </div>
+
+      <p class="hint">
+        „Weiter“ übernimmt das wahrscheinlichste Wort. „Auto“ ergänzt automatisch bis zu zehn Wörter
+        und kann mit „Stopp“ unterbrochen werden.
+      </p>
+
+      <h3>Wahrscheinlichste nächste Wörter</h3>
+      <div id="predictionList" class="prediction-list">
+        Das Modell wird geladen.
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Modell- und Datenstatus</h2>
+
+      <div class="result-grid">
+        <div>
+          <h3>Daten</h3>
+          <div id="dataInfo" class="info-box">
+            Daten werden automatisch geladen.
+          </div>
+        </div>
+
+        <div>
+          <h3>Modell</h3>
+          <div id="trainingInfo" class="info-box">
+            Vortrainiertes Modell wird automatisch geladen.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Resultate</h2>
+
+      <div class="result-grid">
+        <div>
+          <h3>Top-k-Accuracy auf den Testdaten</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Metrik</th>
+                <th>Wert</th>
+              </tr>
+            </thead>
+            <tbody id="metricsTable">
+              <tr>
+                <td>Top-1 Accuracy</td>
+                <td>-</td>
+              </tr>
+              <tr>
+                <td>Top-5 Accuracy</td>
+                <td>-</td>
+              </tr>
+              <tr>
+                <td>Top-10 Accuracy</td>
+                <td>-</td>
+              </tr>
+              <tr>
+                <td>Top-20 Accuracy</td>
+                <td>-</td>
+              </tr>
+              <tr>
+                <td>Top-100 Accuracy</td>
+                <td>-</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div>
+          <h3>Finale Parameter</h3>
+          <table>
+            <tbody>
+              <tr>
+                <td>Sequenzlänge</td>
+                <td>5 Wörter</td>
+              </tr>
+              <tr>
+                <td>Architektur</td>
+                <td>2 LSTM-Layer mit je 100 Units</td>
+              </tr>
+              <tr>
+                <td>Output</td>
+                <td>Softmax über das Dictionary</td>
+              </tr>
+              <tr>
+                <td>Loss</td>
+                <td>Categorical Cross-Entropy</td>
+              </tr>
+              <tr>
+                <td>Optimizer</td>
+                <td>Adam, Learning Rate 0.001</td>
+              </tr>
+              <tr>
+                <td>Batch Size</td>
+                <td>32</td>
+              </tr>
+              <tr>
+                <td>Epochen</td>
+                <td id="finalEpochsValue">-</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Loss während des Trainings</h2>
+      <p>
+        Das Diagramm zeigt den Trainings- und Test-Loss über die Epochen des finalen Trainingslaufs.
+      </p>
+      <div id="lossChart" class="chart"></div>
+    </section>
+
+    <section class="card">
+      <h2>Experimente</h2>
+      <p>
+        Die Experimente prüfen, wie sich Datenbasis, Trainingsdauer und Modellparameter auf Loss,
+        Top-k-Accuracy und Vorhersagequalität auswirken. Dokumentiert werden vor allem die Läufe,
+        die für die finale Modellwahl relevant waren.
+      </p>
+    
+      <table>
+        <thead>
+          <tr>
+            <th>Experiment</th>
+            <th>Beobachtung</th>
+            <th>Bewertung</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Kleiner Testkorpus</td>
+            <td>Die Pipeline ließ sich damit gut prüfen, die Vorhersagen waren aber sprachlich sehr begrenzt und schnell repetitiv.</td>
+            <td>Geeignet als Funktionstest, nicht als finales Sprachmodell.</td>
+          </tr>
+          <tr>
+            <td>Größerer News-Korpus</td>
+            <td>Der größere Korpus erhöhte die Wortabdeckung. Häufige Funktionswörter dominierten die Vorhersagen trotzdem deutlich.</td>
+            <td>Als Datengrundlage für das finale Modell verwendet.</td>
+          </tr>
+          <tr>
+            <td>Architektur und Training</td>
+            <td>Getestet wurden unter anderem Lernrate, Epochenzahl und Dropout. Ab etwa 8 Epochen verbesserte sich der Test-Loss nicht mehr zuverlässig.</td>
+            <td>Die finale Einstellung wurde gewählt, um unnötiges Weitertrainieren und beginnendes Overfitting zu vermeiden.</td>
+          </tr>
+          <tr>
+            <td>Finaler Lauf</td>
+            <td>Der Loss sank im Training, die generierten Texte blieben aber semantisch schlicht und stark von häufigen Wörtern geprägt.</td>
+            <td>Technisch funktionsfähig und für die Aufgabenstellung ausreichend nachvollziehbar dokumentiert.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Diskussion</h2>
+      <p>
+        Das finale Modell verwendet fünf Kontextwörter, ein Embedding, zwei LSTM-Schichten mit je 100 Units und einen Softmax-Ausgang über das Dictionary.
+        Die Wortvorhersage ist eine Multi-Class-Classification und wird mit Categorical Cross-Entropy optimiert.
+        Die Top-k-Accuracy zeigt, dass korrekte nächste Wörter eher in größeren Kandidatenlisten als direkt auf Platz 1 erscheinen.
+        Das ist plausibel, weil natürliche Sprache häufig mehrere grammatisch mögliche Fortsetzungen erlaubt.
+        Bei freien Eingaben bevorzugt das Modell oft sehr häufige Funktionswörter wie „die“, „der“, „und“ oder „mit“.
+        Die Auto-Funktion verstärkt diesen Effekt, weil sie immer das wahrscheinlichste Wort übernimmt und keine Zufallsauswahl nutzt.
+        Mehr Epochen haben die Textqualität nicht zuverlässig verbessert; teilweise wurde der Test-Loss wieder schlechter, was auf beginnendes Overfitting hindeutet.
+        Für bessere Ergebnisse wären vor allem ein größerer und sauberer vorverarbeiteter Korpus, eine passendere Tokenisierung und ein anderes Sampling-Verfahren sinnvoll.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Dokumentation</h2>
+    
+      <h3>Technische Dokumentation</h3>
+      <p>
+        Die Anwendung ist als HTML-, CSS- und JavaScript-Webseite umgesetzt.
+        TensorFlow.js wird für Training, Export, Laden und Ausführung des LSTM-Modells im Browser verwendet.
+        Plotly visualisiert den Trainings- und Test-Loss, damit der Trainingsverlauf nachvollziehbar bleibt.
+        Das finale Modell wird als <code>model.json</code> und <code>weights.bin</code> bereitgestellt und beim Start aus dem Projektordner <code>models/</code> geladen.
+        Der Trainingsverlauf liegt zusätzlich als JSON-Datei vor und wird für das Loss-Diagramm genutzt.
+      </p>
+    
+      <h3>Fachliche Dokumentation</h3>
+      <p>
+        Der Korpus basiert auf deutschen Nachrichtenartikeln und wurde vor dem Training bereinigt.
+        Entfernt wurden unter anderem HTML-Tags, Skripte, Links und andere nicht-sprachliche Bestandteile.
+        Anschließend wird der Text tokenisiert und in Trainingsbeispiele der Form „fünf Wörter Kontext → nächstes Wort“ umgewandelt.
+        Die Wörter werden über ein Dictionary in numerische Indizes übersetzt; unbekannte oder seltene Wörter können dadurch nur eingeschränkt verarbeitet werden.
+        Das Modell nutzt eine Embedding-Schicht, zwei LSTM-Layer mit je 100 Units und einen Softmax-Output über alle Dictionary-Einträge.
+        Bewertet wird mit Top-k-Accuracy für k = 1, 5, 10, 20 und 100 auf einem unabhängigen Testsplit.
+        Die Ergebnisse zeigen, dass nicht nur die Modellgröße, sondern vor allem Datenqualität, Vorverarbeitung und Worthäufigkeiten die Vorhersagen bestimmen.
+      </p>
+    </section>
+
+    <section class="card development-card">
+      <h2>Entwicklungsfunktionen</h2>
+      <p>
+        Diese Funktionen sind für Training, Export und erneutes Laden während der Entwicklung vorgesehen.
+        Für die Abgabe wird das vortrainierte Modell automatisch aus dem Projektordner geladen.
+      </p>
+    
+      <div class="button-row">
+        <button id="loadDataButton">Daten neu laden</button>
+        <button id="trainModelButton" disabled>Modell trainieren</button>
+        <button id="downloadModelButton" disabled>Modell exportieren</button>
+        <button id="loadModelButton">Projektmodell laden</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
