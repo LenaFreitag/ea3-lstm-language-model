@@ -7,7 +7,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const loadDataButton = document.getElementById("loadDataButton");
   const trainModelButton = document.getElementById("trainModelButton");
   const downloadModelButton = document.getElementById("downloadModelButton");
-  const loadModelButton = document.getElementById("loadModelButton");
 
   const predictButton = document.getElementById("predictButton");
   const nextButton = document.getElementById("nextButton");
@@ -31,18 +30,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       <strong>Daten erfolgreich geladen.</strong><br>
       Sätze im Korpus: ${dataset.sentences.length}<br>
       Wörter im Text: ${dataset.tokens.length}<br>
-      Ursprüngliche Wörter im Text: ${dataset.originalTokens.length}<br>
       Dictionary-Größe: ${dataset.vocabulary.length}<br>
-      Mindesthäufigkeit im Dictionary: ${DATA_CONFIG.minWordFrequency}<br>
-      Seltene Wörter als &lt;unk&gt; zusammengefasst: ${DATA_CONFIG.minWordFrequency > 1 ? "ja" : "nein"}<br>
       Trainingspaare gesamt: ${dataset.inputSequences.length}<br>
       Trainingspaare Training: ${dataset.trainInputSequences.length}<br>
       Trainingspaare Test: ${dataset.testInputSequences.length}<br>
-      Sequenzlänge: ${DATA_CONFIG.sequenceLength}<br>
-      Train-Input-Tensor: [${dataset.trainXs.shape.join(", ")}]<br>
-      Train-Output-Tensor: [${dataset.trainYs.shape.join(", ")}]<br>
-      Test-Input-Tensor: [${dataset.testXs.shape.join(", ")}]<br>
-      Test-Output-Tensor: [${dataset.testYs.shape.join(", ")}]
+      Sequenzlänge: ${DATA_CONFIG.sequenceLength}
     `;
   }
 
@@ -228,29 +220,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         <strong>Fehler beim Exportieren des Modells.</strong><br>
         ${error.message}
       `;
-    }
-  });
-
-  loadModelButton.addEventListener("click", async () => {
-    try {
-      if (!datasetState.vocabulary || datasetState.vocabulary.length === 0) {
-        await loadData();
-      }
-
-      await loadProjectModelAndEvaluate();
-      setDefaultPrompt();
-      await runPrediction();
-
-      setStatusBadge("Modell bereit", "ready");
-    } catch (error) {
-      console.error(error);
-
-      trainingInfo.innerHTML = `
-        <strong>Fehler beim Laden des Projektmodells.</strong><br>
-        ${error.message}
-      `;
-
-      setStatusBadge("Ladefehler", "error");
     }
   });
 

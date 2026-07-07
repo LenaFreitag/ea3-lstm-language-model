@@ -198,7 +198,7 @@
           </tr>
           <tr>
             <td>Größerer News-Korpus</td>
-            <td>Der größere Korpus erhöhte die Wortabdeckung. Häufige Funktionswörter dominierten die Vorhersagen trotzdem deutlich.</td>
+            <td>Der größere Korpus erhöhte die Wortabdeckung. Trotzdem sind Häufige Funktionswörter deutlich mehr in der Vorhersage vertreten.</td>
             <td>Als Datengrundlage für das finale Modell verwendet.</td>
           </tr>
           <tr>
@@ -206,10 +206,14 @@
             <td>Getestet wurden unter anderem Lernrate, Epochenzahl und Dropout. Ab etwa 8 Epochen verbesserte sich der Test-Loss nicht mehr zuverlässig.</td>
             <td>Die finale Einstellung wurde gewählt, um unnötiges Weitertrainieren und beginnendes Overfitting zu vermeiden.</td>
           </tr>
+          <tr> 
+            <td>Rekonstruktion der Trainingsdaten</td> 
+            <td>Mit dem trainierten Modell konnten die ursprünglichen Trainingsartikel nicht gezielt rekonstruiert werden. Einzelne typische Wortfolgen oder häufige Formulierungen aus Nachrichtentexten können jedoch wieder auftreten.</td> 
+            <td>Ein direktes Datenschutzproblem wurde in diesem Versuch nicht beobachtet, bei sensiblen Trainingsdaten wäre das Risiko aber relevanter.</td> </tr>
           <tr>
             <td>Finaler Lauf</td>
-            <td>Der Loss sank im Training, die generierten Texte blieben aber semantisch schlicht und stark von häufigen Wörtern geprägt.</td>
-            <td>Technisch funktionsfähig und für die Aufgabenstellung ausreichend nachvollziehbar dokumentiert.</td>
+            <td>Der Loss sank im Training, die generierten Texte enthalten aber trotzdem viele häufige Wörter und bilden keine logische Kette.</td>
+            <td>Technisch funktionsfähig und dokumentiert.</td>
           </tr>
         </tbody>
       </table>
@@ -218,14 +222,16 @@
     <section class="card">
       <h2>Diskussion</h2>
       <p>
-        Das finale Modell verwendet fünf Kontextwörter, ein Embedding, zwei LSTM-Schichten mit je 100 Units und einen Softmax-Ausgang über das Dictionary.
-        Die Wortvorhersage ist eine Multi-Class-Classification und wird mit Categorical Cross-Entropy optimiert.
-        Die Top-k-Accuracy zeigt, dass korrekte nächste Wörter eher in größeren Kandidatenlisten als direkt auf Platz 1 erscheinen.
-        Das ist plausibel, weil natürliche Sprache häufig mehrere grammatisch mögliche Fortsetzungen erlaubt.
-        Bei freien Eingaben bevorzugt das Modell oft sehr häufige Funktionswörter wie „die“, „der“, „und“ oder „mit“.
-        Die Auto-Funktion verstärkt diesen Effekt, weil sie immer das wahrscheinlichste Wort übernimmt und keine Zufallsauswahl nutzt.
-        Mehr Epochen haben die Textqualität nicht zuverlässig verbessert; teilweise wurde der Test-Loss wieder schlechter, was auf beginnendes Overfitting hindeutet.
-        Für bessere Ergebnisse wären vor allem ein größerer und sauberer vorverarbeiteter Korpus, eine passendere Tokenisierung und ein anderes Sampling-Verfahren sinnvoll.
+        Das finale Modell liefert technisch funktionierende Wortvorhersagen, die sprachliche Qualität bleibt jedoch begrenzt.
+        Es kann den Kontext nur eingeschränkt erfassen und greift deshalb häufig auf sehr allgemeine Wörter wie „die“, „der“ oder „und“ zurück.
+        Dieser Effekt entsteht vermutlich dadurch, dass solche Funktionswörter im Trainingskorpus besonders häufig vorkommen und für das Modell oft die sicherste Vorhersage sind.
+        Eine höhere Epochenzahl, andere Modellparameter und kleinere Anpassungen am Textkorpus haben die Vorhersagen nicht zuverlässig verbessert.
+        Auch die Zusammenfassung seltener Wörter konnte das Problem nicht lösen, weil dadurch zwar seltene Wörter gebündelt werden, aber kein besseres Kontextverständnis entsteht.
+        Die Auto-Funktion verstärkt diesen Effekt zusätzlich, da sie immer das wahrscheinlichste Wort übernimmt und keine zufällige Auswahl aus mehreren plausiblen Kandidaten nutzt.
+        Dadurch entstehen schnell repetitive oder sprachlich einfache Textfortsetzungen.
+        Mehr Training allein war nicht ausreichend, teilweise wurde der Test-Loss wieder schlechter, was auf beginnendes Overfitting hindeutet.
+        Für bessere Ergebnisse wären vermutlich ein größerer oder stärker bereinigter Datensatz, eine andere Tokenisierung und ein Sampling-Verfahren statt reiner Top-1-Auswahl sinnvoll.
+        Die wichtigste Erkenntnis ist, dass ein LSTM-Modell zwar technisch gut für Next-Word-Prediction umgesetzt werden kann, brauchbare Sprache aber stark von Datenqualität, Vorverarbeitung und Generierungsstrategie abhängt.
       </p>
     </section>
 
@@ -247,7 +253,7 @@
         Entfernt wurden unter anderem HTML-Tags, Skripte, Links und andere nicht-sprachliche Bestandteile.
         Anschließend wird der Text tokenisiert und in Trainingsbeispiele der Form „fünf Wörter Kontext → nächstes Wort“ umgewandelt.
         Die Wörter werden über ein Dictionary in numerische Indizes übersetzt; unbekannte oder seltene Wörter können dadurch nur eingeschränkt verarbeitet werden.
-        Das Modell nutzt eine Embedding-Schicht, zwei LSTM-Layer mit je 100 Units und einen Softmax-Output über alle Dictionary-Einträge.
+        Das Modell nutzt eine Embedding-Schicht, zwei LSTM-Layer mit je 100 Units und einen Softmax-Output über alle Dictionary-Einträge. Diese Architektur wurde gewählt, weil sie der Aufgabenstellung entspricht und mit zwei rekurrenten Schichten genug Kapazität bietet, um Wortfolgen zu lernen, ohne die Trainingsdauer im Browser zu stark zu erhöhen.
         Bewertet wird mit Top-k-Accuracy für k = 1, 5, 10, 20 und 100 auf einem unabhängigen Testsplit.
         Die Ergebnisse zeigen, dass nicht nur die Modellgröße, sondern vor allem Datenqualität, Vorverarbeitung und Worthäufigkeiten die Vorhersagen bestimmen.
       </p>
@@ -264,7 +270,6 @@
         <button id="loadDataButton">Daten neu laden</button>
         <button id="trainModelButton" disabled>Modell trainieren</button>
         <button id="downloadModelButton" disabled>Modell exportieren</button>
-        <button id="loadModelButton">Projektmodell laden</button>
       </div>
     </section>
   </main>
