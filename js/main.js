@@ -17,6 +17,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const dataInfo = document.getElementById("dataInfo");
   const trainingInfo = document.getElementById("trainingInfo");
   const predictionList = document.getElementById("predictionList");
+  const examplePrompts = document.getElementById("examplePrompts");
   const promptInput = document.getElementById("promptInput");
   const modelStatusBadge = document.getElementById("modelStatusBadge");
 
@@ -52,6 +53,24 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function setDefaultPrompt() {
     promptInput.value = "die bundesregierung will mit neuen maßnahmen";
+  }
+
+  async function renderExamplePrompts() {
+    if (!examplePrompts) {
+      return;
+    }
+
+    const prompts = await getBestExamplePrompts(2, 200);
+
+    if (prompts.length === 0) {
+      examplePrompts.textContent = "Beispiel-Prompts konnten gerade nicht berechnet werden.";
+      return;
+    }
+
+    examplePrompts.innerHTML = [
+      "<strong>Beispiel-Prompts zum Testen:</strong>",
+      ...prompts.map(prompt => `„${prompt.prompt}“ → ${prompt.nextWord} (${(prompt.score * 100).toFixed(1)} %)`) 
+    ].join("<br>");
   }
 
   async function loadData() {
@@ -121,6 +140,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       await loadData();
       await loadProjectModelAndEvaluate();
       document.getElementById("finalEpochsValue").textContent = MODEL_CONFIG.epochs;
+
+      await renderExamplePrompts();
 
       setDefaultPrompt();
       await runPrediction();

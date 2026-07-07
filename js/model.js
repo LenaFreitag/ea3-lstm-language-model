@@ -1,7 +1,7 @@
 const MODEL_CONFIG = {
   embeddingDim: 64,
   lstmUnits: 100,
-  learningRate: 0.001,
+  learningRate: 0.101,
   batchSize: 32,
   epochs: 8,
   dropout: 0.2,

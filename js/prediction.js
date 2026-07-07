@@ -37,21 +37,26 @@ function preparePromptTokens(promptText) {
   return mappedTokens;
 }
 
-async function predictNextWords(promptText, topK = 10) {
+async function predictNextWords(promptText, topK = 10, temperature = 0.6) { // ← Temperature als Parameter
   if (!languageModel) {
     throw new Error("Es wurde noch kein Modell trainiert oder geladen.");
   }
 
   const promptTokens = preparePromptTokens(promptText);
-
   const inputIndexes = promptTokens.map(word => datasetState.wordToIndex[word]);
-
   const inputTensor = tf.tensor2d([inputIndexes], [1, DATA_CONFIG.sequenceLength], "int32");
 
   const predictionTensor = languageModel.predict(inputTensor);
   const probabilities = await predictionTensor.data();
 
-  const sortedPredictions = Array.from(probabilities)
+  // --- NEU: Temperature-Skalierung anwenden ---
+  // Transformiert die Wahrscheinlichkeiten, um Dominanz von "die" zu brechen
+  const expProbabilities = Array.from(probabilities).map(p => Math.exp(Math.log(p + 1e-7) / temperature));
+  const sumExp = expProbabilities.reduce((a, b) => a + b, 0);
+  const scaledProbabilities = expProbabilities.map(p => p / sumExp);
+  // ---------------------------------------------
+
+  const sortedPredictions = scaledProbabilities // ← Hier die skalierten Werte nutzen
     .map((probability, index) => ({
       word: datasetState.indexToWord[index],
       index,
@@ -65,8 +70,93 @@ async function predictNextWords(promptText, topK = 10) {
   predictionTensor.dispose();
 
   lastPredictions = sortedPredictions;
-
   return sortedPredictions;
+}
+
+async function getBestExamplePrompts(limit = 2, sampleSize = 200) {
+  if (!languageModel || !datasetState.trainInputSequences || datasetState.trainInputSequences.length === 0) {
+    return [];
+  }
+
+  const candidates = [];
+  const seenPrompts = new Set();
+  const maxCandidates = Math.min(sampleSize, datasetState.trainInputSequences.length);
+
+  for (let i = 0; i < datasetState.trainInputSequences.length && candidates.length < maxCandidates; i += 1) {
+    const inputSequence = datasetState.trainInputSequences[i];
+    const outputLabel = datasetState.trainOutputLabels[i];
+    const promptWords = inputSequence.map(index => datasetState.indexToWord[index]);
+    const nextWord = datasetState.indexToWord[outputLabel];
+
+    if (!promptWords.length || promptWords.includes("<unk>") || nextWord === "<unk>") {
+      continue;
+    }
+
+    const prompt = promptWords.join(" ");
+
+    if (seenPrompts.has(prompt)) {
+      continue;
+    }
+
+    seenPrompts.add(prompt);
+    candidates.push({ prompt, inputSequence, outputLabel, nextWord });
+  }
+
+  if (candidates.length === 0) {
+    return [];
+  }
+
+  const inputTensor = tf.tensor2d(
+    candidates.map(candidate => candidate.inputSequence),
+    [candidates.length, DATA_CONFIG.sequenceLength],
+    "int32"
+  );
+
+  const predictionTensor = languageModel.predict(inputTensor);
+  const probabilities = await predictionTensor.data();
+  const vocabularySize = datasetState.vocabulary.length;
+
+  inputTensor.dispose();
+  predictionTensor.dispose();
+
+  return candidates
+    .map((candidate, index) => ({
+      prompt: candidate.prompt,
+      nextWord: candidate.nextWord,
+      score: probabilities[index * vocabularySize + candidate.outputLabel],
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+}
+
+async function scorePromptText(promptText) {
+  if (!languageModel) {
+    throw new Error("Es wurde noch kein Modell trainiert oder geladen.");
+  }
+
+  const promptTokens = preparePromptTokens(promptText);
+  const inputIndexes = promptTokens.map(word => datasetState.wordToIndex[word]);
+  const inputTensor = tf.tensor2d([inputIndexes], [1, DATA_CONFIG.sequenceLength], "int32");
+
+  const predictionTensor = languageModel.predict(inputTensor);
+  const probabilities = await predictionTensor.data();
+
+  inputTensor.dispose();
+  predictionTensor.dispose();
+
+  return probabilities.reduce((best, probability, index) => {
+    if (probability > best.probability) {
+      return {
+        word: datasetState.indexToWord[index],
+        probability,
+      };
+    }
+
+    return best;
+  }, {
+    word: null,
+    probability: -Infinity,
+  });
 }
 
 function renderPredictions(predictions) {
