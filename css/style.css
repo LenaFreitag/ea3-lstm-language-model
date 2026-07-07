@@ -234,8 +234,7 @@ button {
   font-weight: 700;
   line-height: 1.2;
   cursor: pointer;
-  transition: background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
-  box-shadow: 0 8px 18px rgba(201, 106, 58, 0.18);
+  transition: background-color 0.18s ease, transform 0.18s ease;
 }
 
 button:hover:not(:disabled) {
@@ -245,7 +244,6 @@ button:hover:not(:disabled) {
 button:disabled {
   background: #b8c0c8;
   cursor: not-allowed;
-  box-shadow: none;
   transform: none;
 }
 

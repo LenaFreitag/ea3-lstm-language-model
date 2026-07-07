@@ -17,7 +17,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const dataInfo = document.getElementById("dataInfo");
   const trainingInfo = document.getElementById("trainingInfo");
   const predictionList = document.getElementById("predictionList");
-  const examplePrompts = document.getElementById("examplePrompts");
   const promptInput = document.getElementById("promptInput");
   const modelStatusBadge = document.getElementById("modelStatusBadge");
 
@@ -51,26 +50,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     downloadModelButton.disabled = false;
   }
 
-  function setDefaultPrompt() {
-    promptInput.value = "die bundesregierung will mit neuen maßnahmen";
+  function getDisplayModelConfig(history) {
+    const config = history?.config ?? MODEL_CONFIG;
+
+    return {
+      embeddingDim: config.embeddingDim ?? MODEL_CONFIG.embeddingDim,
+      lstmUnits: config.lstmUnits ?? MODEL_CONFIG.lstmUnits,
+      learningRate: config.learningRate ?? MODEL_CONFIG.learningRate,
+      batchSize: config.batchSize ?? MODEL_CONFIG.batchSize,
+      epochs: history?.loss?.length ?? config.epochs ?? MODEL_CONFIG.epochs,
+      layerCount: config.layerCount ?? 2,
+    };
   }
 
-  async function renderExamplePrompts() {
-    if (!examplePrompts) {
-      return;
-    }
-
-    const prompts = await getBestExamplePrompts(2, 200);
-
-    if (prompts.length === 0) {
-      examplePrompts.textContent = "Beispiel-Prompts konnten gerade nicht berechnet werden.";
-      return;
-    }
-
-    examplePrompts.innerHTML = [
-      "<strong>Beispiel-Prompts zum Testen:</strong>",
-      ...prompts.map(prompt => `„${prompt.prompt}“ → ${prompt.nextWord} (${(prompt.score * 100).toFixed(1)} %)`) 
-    ].join("<br>");
+  function setDefaultPrompt() {
+    promptInput.value = "die bundesregierung will mit neuen maßnahmen";
   }
 
   async function loadData() {
@@ -89,21 +83,28 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     await loadLanguageModelFromProject();
 
+    const finalHistory = await loadFinalTrainingHistory();
+    const displayConfig = getDisplayModelConfig(finalHistory);
+
     trainingInfo.innerHTML = `
       <strong>Vortrainiertes Modell erfolgreich geladen.</strong><br>
       Quelle: <code>models/ea3-lstm-language-model.json</code><br>
-      Architektur: 2 LSTM-Layer mit je ${MODEL_CONFIG.lstmUnits} Units<br>
-      Embedding-Dimension: ${MODEL_CONFIG.embeddingDim}<br>
-      Lernrate: ${MODEL_CONFIG.learningRate}<br>
-      Batch Size: ${MODEL_CONFIG.batchSize}<br>
-      Epochen des finalen Laufs: ${MODEL_CONFIG.epochs}
+      Architektur: ${displayConfig.layerCount} LSTM-Layer mit je ${displayConfig.lstmUnits} Units<br>
+      Embedding-Dimension: ${displayConfig.embeddingDim}<br>
+      Lernrate: ${displayConfig.learningRate}<br>
+      Batch Size: ${displayConfig.batchSize}<br>
+      Epochen des finalen Laufs: ${displayConfig.epochs}
     `;
 
     const accuracies = await evaluateTopKAccuracy(languageModel, datasetState);
     updateMetricsTable(accuracies);
-    
-    const finalHistory = await loadFinalTrainingHistory();
     updateLossChart(finalHistory);
+
+    const finalEpochsValue = document.getElementById("finalEpochsValue");
+
+    if (finalEpochsValue) {
+      finalEpochsValue.textContent = displayConfig.epochs;
+    }
 
     enablePredictionButtons();
     enableDevelopmentButtons();
@@ -139,9 +140,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       await loadData();
       await loadProjectModelAndEvaluate();
-      document.getElementById("finalEpochsValue").textContent = MODEL_CONFIG.epochs;
-
-      await renderExamplePrompts();
 
       setDefaultPrompt();
       await runPrediction();

@@ -2,23 +2,15 @@ const fs = require("fs");
 const path = require("path");
 
 const INPUT_FILE = "raw/10kGermanNewsArticles/Articles.csv";
-const OUTPUT_FILE = "data/corpus.txt";
+const OUTPUT_FILE = "data/corpus_big.txt";
 
-const MAX_ARTICLES = 1000;
-const MAX_WORDS = 20000;
+const MAX_ARTICLES = 5000;
+const MAX_WORDS = 100000;
 
 // Optional: nur bestimmte Pfade verwenden.
 // Für ersten Test null lassen.
 // Beispiel: const PATH_FILTER = "Newsroom/Web";
-const PATH_FILTERS = [
-  "Newsroom/Web/Innovationen",
-  "Newsroom/Web/ITBusiness",
-  "Newsroom/Web/Telekommunikation",
-  "Newsroom/Web/Telekommunikation/Handy/Android",
-  "Newsroom/Web/Innovationen/Apple",
-  "Newsroom/Web/Innovationen/Microsoft",
-  "Newsroom/Wissenschaft/Technik"
-];
+const PATH_FILTERS = [];
 
 function parseCsv(content) {
   const rows = [];

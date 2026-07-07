@@ -1,6 +1,7 @@
 const DATA_CONFIG = {
   sequenceLength: 5,
-  minWordFrequency: 3,
+  minWordFrequency: 1,
+  vocabularyLimit: 4000,
   trainSplit: 0.8,
 };
 
@@ -52,19 +53,30 @@ function tokenizeSentence(sentence) {
     .filter(token => token.length > 0);
 }
 
-function buildVocabulary(tokens, minWordFrequency = 1) {
+function buildVocabulary(tokens, minWordFrequency = 1, vocabularyLimit = null) {
   const wordCounts = {};
 
   tokens.forEach(token => {
     wordCounts[token] = (wordCounts[token] || 0) + 1;
   });
 
-  const vocabulary = Object.keys(wordCounts)
-    .filter(word => wordCounts[word] >= minWordFrequency)
-    .sort();
+  const vocabulary = Object.entries(wordCounts)
+    .filter(([, count]) => count >= minWordFrequency)
+    .sort((a, b) => {
+      if (b[1] !== a[1]) {
+        return b[1] - a[1];
+      }
+
+      return a[0].localeCompare(b[0], "de");
+    })
+    .map(([word]) => word);
+
+  if (vocabularyLimit && vocabulary.length > vocabularyLimit - 1) {
+    vocabulary.length = vocabularyLimit - 1;
+  }
 
   if (!vocabulary.includes("<unk>")) {
-    vocabulary.unshift("<unk>");
+    vocabulary.push("<unk>");
   }
 
   const wordToIndex = {};
@@ -155,7 +167,11 @@ async function prepareDataset() {
     wordToIndex,
     indexToWord,
     wordCounts,
-  } = buildVocabulary(originalTokens, DATA_CONFIG.minWordFrequency);
+  } = buildVocabulary(
+    originalTokens,
+    DATA_CONFIG.minWordFrequency,
+    DATA_CONFIG.vocabularyLimit
+  );
   
   const sentenceTokens = replaceRareTokensWithUnknown(
     originalSentenceTokens,

@@ -35,8 +35,7 @@
         <div>
           <h2>Wortvorhersage</h2>
           <p>
-            Geben Sie mindestens fünf Wörter aus dem Trainingskorpus ein. Das Modell berechnet
-            anschließend die wahrscheinlichsten nächsten Wörter.
+            Bitte geben Sie mindestens fünf Wörter ein.
           </p>
         </div>
         <div id="modelStatusBadge" class="status-badge status-loading">
@@ -50,10 +49,6 @@
         rows="4"
         placeholder="Beispiel: maschinelles lernen ist ein teilbereich"
       ></textarea>
-
-      <p id="examplePrompts" class="hint">
-        Beispiel-Prompts werden nach dem Laden des Modells automatisch berechnet.
-      </p>
 
       <div class="button-row">
         <button id="predictButton" disabled>Vorhersage</button>
@@ -212,12 +207,12 @@
           </tr>
           <tr> 
             <td>Rekonstruktion der Trainingsdaten</td> 
-            <td>Mit dem trainierten Modell konnten die ursprünglichen Trainingsartikel nicht gezielt rekonstruiert werden. Einzelne typische Wortfolgen oder häufige Formulierungen aus Nachrichtentexten können jedoch wieder auftreten.</td> 
-            <td>Ein direktes Datenschutzproblem wurde in diesem Versuch nicht beobachtet, bei sensiblen Trainingsdaten wäre das Risiko aber relevanter.</td> </tr>
+            <td>Mit dem trainierten Modell konnten die ursprünglichen Trainingsartikel nicht gezielt rekonstruiert werden. Das Modell hat zwar beim Top-1 Accuracy einen Wert von 2,99%, also keinen Zufall, aber häufige Wörter überwiegen in der Vorhersage.</td> 
+            <td>Ein direktes Datenschutzproblem wurde in diesem Versuch nicht beobachtet, bei sensiblen Trainingsdaten wäre das Risiko aber relevanter, weil eventuell persönliche Daten in den Vorschlägen enthalten sein könnten.</td> </tr>
           <tr>
             <td>Finaler Lauf</td>
             <td>Der Loss sank im Training, die generierten Texte enthalten aber trotzdem viele häufige Wörter und bilden keine logische Kette.</td>
-            <td>Technisch funktionsfähig und dokumentiert.</td>
+            <td>Technisch aber funktionsfähig und dokumentiert.</td>
           </tr>
         </tbody>
       </table>
@@ -255,8 +250,8 @@
       <p>
         Der Korpus basiert auf deutschen Nachrichtenartikeln und wurde vor dem Training bereinigt.
         Entfernt wurden unter anderem HTML-Tags, Skripte, Links und andere nicht-sprachliche Bestandteile.
-        Anschließend wird der Text tokenisiert und in Trainingsbeispiele der Form „fünf Wörter Kontext → nächstes Wort“ umgewandelt.
-        Die Wörter werden über ein Dictionary in numerische Indizes übersetzt; unbekannte oder seltene Wörter können dadurch nur eingeschränkt verarbeitet werden.
+        Anschließend wird der Text tokenisiert und in Trainingsbeispiele der Form „fünf Wörter Kontext -> nächstes Wort“ umgewandelt.
+        Die Wörter werden über ein Dictionary in numerische Indizes übersetzt, unbekannte oder seltene Wörter können dadurch nur eingeschränkt verarbeitet werden.
         Das Modell nutzt eine Embedding-Schicht, zwei LSTM-Layer mit je 100 Units und einen Softmax-Output über alle Dictionary-Einträge. Diese Architektur wurde gewählt, weil sie der Aufgabenstellung entspricht und mit zwei rekurrenten Schichten genug Kapazität bietet, um Wortfolgen zu lernen, ohne die Trainingsdauer im Browser zu stark zu erhöhen.
         Bewertet wird mit Top-k-Accuracy für k = 1, 5, 10, 20 und 100 auf einem unabhängigen Testsplit.
         Die Ergebnisse zeigen, dass nicht nur die Modellgröße, sondern vor allem Datenqualität, Vorverarbeitung und Worthäufigkeiten die Vorhersagen bestimmen.

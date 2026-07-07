@@ -1,6 +1,9 @@
 node_modules/
 
 raw/
+old_models
+data/corpus_all.txt
+data/corpus_big.txt
 
 *.zip
 .DS_Stores

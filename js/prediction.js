@@ -37,26 +37,57 @@ function preparePromptTokens(promptText) {
   return mappedTokens;
 }
 
-async function predictNextWords(promptText, topK = 10, temperature = 0.6) { // ← Temperature als Parameter
+async function predictNextWords(promptText, topK = 10, temperature = 0.6) {
   if (!languageModel) {
     throw new Error("Es wurde noch kein Modell trainiert oder geladen.");
   }
 
   const promptTokens = preparePromptTokens(promptText);
   const inputIndexes = promptTokens.map(word => datasetState.wordToIndex[word]);
-  const inputTensor = tf.tensor2d([inputIndexes], [1, DATA_CONFIG.sequenceLength], "int32");
 
-  const predictionTensor = languageModel.predict(inputTensor);
-  const probabilities = await predictionTensor.data();
+  // 1. Vorhersage holen innerhalb von tf.tidy
+  const rawPredictions = tf.tidy(() => {
+    const inputTensor = tf.tensor2d([inputIndexes], [1, DATA_CONFIG.sequenceLength], "int32");
+    return languageModel.predict(inputTensor);
+  });
 
-  // --- NEU: Temperature-Skalierung anwenden ---
-  // Transformiert die Wahrscheinlichkeiten, um Dominanz von "die" zu brechen
-  const expProbabilities = Array.from(probabilities).map(p => Math.exp(Math.log(p + 1e-7) / temperature));
+  // 2. Daten SOFORT in ein normales JS-Array kopieren
+  const dataArray = await rawPredictions.data();
+  const probabilities = Array.from(dataArray); 
+  
+  // 3. Tensor direkt danach sauber löschen
+  rawPredictions.dispose();
+
+  // === DEBUG-LOGGING START ===
+  console.log("=== DIAGNOSE START ===");
+  console.log("Eingegebener Text:", promptText);
+  console.log("Input Indizes für das Modell:", inputIndexes);
+  console.log("Länge des Ergebnis-Arrays:", probabilities.length);
+  console.log("Höchster Vorhersagewert in den Rohdaten:", Math.max(...probabilities));
+  
+  // Wir filtern die Top 3 Indizes heraus, die die absolut höchsten Werte von der GPU haben
+  const topIndices = probabilities
+    .map((p, i) => ({ probability: p, index: i, word: datasetState.indexToWord[i] }))
+    .sort((a, b) => b.probability - a.probability)
+    .slice(0, 3);
+  console.log("Die echten Top-3 aus der GPU (vor Temperature):", topIndices);
+  console.log("=== DIAGNOSE END ===");
+  // === DEBUG-LOGGING END ===
+
+  // 4. Sichere Skalierung via Temperature
+  const epsilon = 1e-7;
+  const expProbabilities = probabilities.map(p => {
+    if (p < epsilon) return 0;
+    return Math.pow(p, 1 / temperature);
+  });
+
   const sumExp = expProbabilities.reduce((a, b) => a + b, 0);
-  const scaledProbabilities = expProbabilities.map(p => p / sumExp);
-  // ---------------------------------------------
+  const scaledProbabilities = sumExp > 0 
+    ? expProbabilities.map(p => p / sumExp) 
+    : probabilities;
 
-  const sortedPredictions = scaledProbabilities // ← Hier die skalierten Werte nutzen
+  // 5. Zuordnung zu Wörtern und Sortierung für die UI
+  const sortedPredictions = scaledProbabilities
     .map((probability, index) => ({
       word: datasetState.indexToWord[index],
       index,
@@ -66,67 +97,8 @@ async function predictNextWords(promptText, topK = 10, temperature = 0.6) { // �
     .sort((a, b) => b.probability - a.probability)
     .slice(0, topK);
 
-  inputTensor.dispose();
-  predictionTensor.dispose();
-
   lastPredictions = sortedPredictions;
   return sortedPredictions;
-}
-
-async function getBestExamplePrompts(limit = 2, sampleSize = 200) {
-  if (!languageModel || !datasetState.trainInputSequences || datasetState.trainInputSequences.length === 0) {
-    return [];
-  }
-
-  const candidates = [];
-  const seenPrompts = new Set();
-  const maxCandidates = Math.min(sampleSize, datasetState.trainInputSequences.length);
-
-  for (let i = 0; i < datasetState.trainInputSequences.length && candidates.length < maxCandidates; i += 1) {
-    const inputSequence = datasetState.trainInputSequences[i];
-    const outputLabel = datasetState.trainOutputLabels[i];
-    const promptWords = inputSequence.map(index => datasetState.indexToWord[index]);
-    const nextWord = datasetState.indexToWord[outputLabel];
-
-    if (!promptWords.length || promptWords.includes("<unk>") || nextWord === "<unk>") {
-      continue;
-    }
-
-    const prompt = promptWords.join(" ");
-
-    if (seenPrompts.has(prompt)) {
-      continue;
-    }
-
-    seenPrompts.add(prompt);
-    candidates.push({ prompt, inputSequence, outputLabel, nextWord });
-  }
-
-  if (candidates.length === 0) {
-    return [];
-  }
-
-  const inputTensor = tf.tensor2d(
-    candidates.map(candidate => candidate.inputSequence),
-    [candidates.length, DATA_CONFIG.sequenceLength],
-    "int32"
-  );
-
-  const predictionTensor = languageModel.predict(inputTensor);
-  const probabilities = await predictionTensor.data();
-  const vocabularySize = datasetState.vocabulary.length;
-
-  inputTensor.dispose();
-  predictionTensor.dispose();
-
-  return candidates
-    .map((candidate, index) => ({
-      prompt: candidate.prompt,
-      nextWord: candidate.nextWord,
-      score: probabilities[index * vocabularySize + candidate.outputLabel],
-    }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
 }
 
 async function scorePromptText(promptText) {
@@ -291,27 +263,11 @@ async function resetPredictionState() {
   const promptInput = document.getElementById("promptInput");
   const predictionList = document.getElementById("predictionList");
 
-  promptInput.value = "die bundesregierung will mit neuen maßnahmen";
-  predictionList.textContent = "Zurückgesetzt. Vorhersage wird neu berechnet...";
-
-  if (languageModel) {
-    await runPrediction();
-  } else {
-    predictionList.textContent = "Zurückgesetzt. Modell noch nicht geladen.";
-  }
+  promptInput.value = "";
+  predictionList.textContent = languageModel
+    ? "Zurückgesetzt. Bitte einen neuen Satz eingeben."
+    : "Zurückgesetzt. Modell noch nicht geladen.";
 }
-
-function showGoodExamplePrompts(count = 20) {
-  for (let i = 0; i < Math.min(count, datasetState.trainInputSequences.length); i++) {
-    const prompt = datasetState.trainInputSequences[i]
-      .map(index => datasetState.indexToWord[index])
-      .join(" ");
-
-    const nextWord = datasetState.indexToWord[datasetState.trainOutputLabels[i]];
-
-    console.log(`${prompt} → ${nextWord}`);
-  }
-};
 
 async function comparePrompts() {
   const prompts = [
